@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HSK 3.0 Читалка</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Базовые токены комфортной палитры (тёплая бумага / спокойный сланец) */
+    :root {
+      --bg: #f4f1ea;
+      --surface: #fbfaf7;
+      --surface-2: #ede8dd;
+      --text: #272a2e;
+      --muted: #656c75;
+      --border: #dcd6c9;
+      --accent: #3f7d6b;
+      --accent-hover: #336858;
+      --accent-soft: rgba(63, 125, 107, 0.14);
+      --danger: #b84a4a;
+      --danger-soft: rgba(184, 74, 74, 0.14);
+      --warn: #b07d2b;
+      --shadow: 0 10px 30px rgba(30, 35, 40, 0.07);
+    }
+
+    body.dark {
+      --bg: #131820;
+      --surface: #1a212c;
+      --surface-2: #222b39;
+      --text: #e6ebf2;
+      --muted: #98a2b3;
+      --border: #2b3545;
+      --accent: #5aa890;
+      --accent-hover: #49927c;
+      --accent-soft: rgba(90, 168, 144, 0.16);
+      --danger: #e06c6c;
+      --danger-soft: rgba(224, 108, 108, 0.16);
+      --warn: #dfb05a;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .font-zh { font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+
+    /* Шапка в одну строку */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 16px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+
+    .btn:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 10px; }
+
+    /* Основной макет */
+    .app-shell {
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px 16px 108px;
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      gap: 20px;
+      flex: 1;
+    }
+
+    @media (max-width: 900px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .sidebar.open { display: block; }
+      .desktop-menu-btn { display: none; }
+    }
+
+    @media (min-width: 901px) {
+      .mobile-menu-btn { display: none; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .muted { color: var(--muted); font-size: 13px; }
+
+    /* Библиотека */
+    .level-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0 14px;
+    }
+
+    .pill {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .text-item {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .text-item.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    /* Вкладки */
+    .tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      padding: 7px 14px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+
+    /* Строки текста */
+    .line-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px;
+      margin-bottom: 12px;
+    }
+
+    .line-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .tokens-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 4px 2px;
+    }
+
+    .token {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 4px 6px;
+      border-radius: 10px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.12s;
+    }
+
+    .token:hover { background: var(--surface-2); }
+    .token.saved {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+    .token.punct { cursor: default; padding: 4px 2px; }
+    .token.punct:hover { background: transparent; }
+
+    .token-py { font-size: 12px; color: var(--muted); line-height: 1.2; }
+    .token-zh { font-size: 26px; line-height: 1.3; font-weight: 500; }
+
+    .line-ru {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* Таблица словаря */
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+
+    /* Duolingo пул слов */
+    .word-bank-slot {
+      min-height: 62px;
+      padding: 10px;
+      border-radius: 14px;
+      border: 1.5px dashed var(--border);
+      background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+
+    .word-pool {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .tile {
+      padding: 8px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .tile.used { opacity: 0.32; pointer-events: none; }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    @media (max-width: 600px) { .options-grid { grid-template-columns: 1fr; } }
+
+    .feedback {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .feedback.ok { background: var(--accent-soft); border-color: var(--accent); }
+    .feedback.err { background: var(--danger-soft); border-color: var(--danger); }
+
+    /* Поповер Aa */
+    .popover {
+      position: absolute;
+      right: 0;
+      top: 46px;
+      width: 280px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      z-index: 60;
+    }
+
+    /* Нижний плеер */
+    .player-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      width: min(760px, calc(100% - 24px));
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 40;
+    }
+
+    /* Модалка слова и аккаунта */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.52);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 70;
+    }
+
+    .modal-card {
+      width: min(440px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 86px;
+      right: 18px;
+      background: var(--text);
+      color: var(--bg);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 90;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body class="dark">
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <button id="btn-toggle-sidebar" class="btn btn-sm mobile-menu-btn" title="Библиотека">☰</button>
+        <div class="brand-logo font-zh">读</div>
+        <div>
+          <div style="font-weight:700;font-size:15px;line-height:1.15;">HSK 3.0 Читалка</div>
+          <div class="muted" style="font-size:11px;">Тексты, личный словарь и задания</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-auth" class="btn" type="button">
+          <span id="auth-btn-label">Войти</span>
+        </button>
+
+        <label class="btn btn-primary" for="json-file-input">
+          <span>Импорт JSON</span>
+          <input id="json-file-input" type="file" accept=".json,application/json" multiple class="hidden" />
+        </label>
+
+        <button id="btn-reset-uploads" class="btn hidden" type="button">Сброс</button>
+
+        <div style="position:relative;">
+          <button id="btn-aa" class="btn" type="button">Aa</button>
+          <div id="aa-popover" class="popover hidden">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <strong>Настройки чтения</strong>
+              <button id="btn-theme" class="btn btn-sm" type="button">Тема</button>
+            </div>
+            <label class="muted" style="display:block;margin-bottom:4px;">Размер иероглифов: <span id="zh-size-val">26px</span></label>
+            <input id="range-zh-size" type="range" min="20" max="42" value="26" style="width:100%;margin-bottom:10px;" />
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:6px;cursor:pointer;">
+              <input id="toggle-pinyin" type="checkbox" checked /> Показывать пиньинь
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+              <input id="toggle-ru" type="checkbox" checked /> Показывать перевод строки
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar card" style="align-self:start;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>Библиотека (<span id="lib-count">0</span>)</strong>
+        <span id="source-badge" class="muted">загрузка…</span>
+      </div>
+      <div id="level-filters" class="level-pills"></div>
+      <div id="library-list"></div>
+    </aside>
+
+    <main>
+      <div class="card" style="margin-bottom:16px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+          <div>
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px;">
+              <span id="active-hsk-badge" class="pill active">HSK 1</span>
+              <span id="active-meta" class="muted"></span>
+            </div>
+            <h2 id="active-title" style="margin:0;font-size:22px;">Выберите текст</h2>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="text" type="button">Текст</button>
+          <button class="tab-btn" data-tab="vocab" type="button">Мой словарь (<span id="vocab-count">0</span>)</button>
+          <button class="tab-btn" data-tab="train" type="button">Тренировка</button>
+        </div>
+
+        <!-- Вкладка Текст -->
+        <div id="tab-text">
+          <div id="lines-container"></div>
+        </div>
+
+        <!-- Вкладка Мой словарь -->
+        <div id="tab-vocab" class="hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+            <p class="muted" style="margin:0;">Нажимайте на слова в тексте и добавляйте их сюда. Задания строятся только из ваших слов.</p>
+            <button id="btn-clear-vocab" class="btn btn-sm" type="button">Очистить словарь</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>Слово</th><th>Пиньинь</th><th>Перевод</th><th>HSK</th><th></th></tr>
+              </thead>
+              <tbody id="vocab-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Вкладка Тренировка -->
+        <div id="tab-train" class="hidden">
+          <div style="margin-bottom:14px;">
+            <div class="muted" style="margin-bottom:6px;">
+              Уровень заданий (выбранный и ниже) · <strong id="pool-size-label">0 слов</strong>
+            </div>
+            <div id="train-level-pills" class="level-pills" style="margin:0;"></div>
+            <div id="difficulty-hint" class="muted" style="margin-top:6px;"></div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+            <button id="mode-duo" class="btn btn-primary" type="button">🦉 Duolingo (сборка перевода)</button>
+            <button id="mode-cards" class="btn" type="button">Карточки (выбор из 4)</button>
+          </div>
+
+          <div id="train-empty" class="card hidden" style="text-align:center;">
+            <h3 style="margin:0 0 6px;">В словаре пока нет слов для этого уровня</h3>
+            <p class="muted" style="margin:0 0 12px;">Откройте вкладку «Текст», нажмите на незнакомое слово и добавьте его в «Мой словарь».</p>
+            <button id="btn-go-text" class="btn btn-primary" type="button">Перейти к тексту</button>
+          </div>
+
+          <div id="duo-panel" class="hidden">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <span id="duo-progress" class="muted">1 / 8</span>
+              <span id="duo-score" style="font-weight:700;">⚡ 0</span>
+            </div>
+            <div class="card" style="box-shadow:none;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <span id="duo-type-label" class="pill active">Переведите на китайский</span>
+                <button id="duo-speak" class="btn btn-sm" type="button">🔊 Озвучить</button>
+              </div>
+              <h3 id="duo-prompt" class="font-zh" style="font-size:26px;margin:14px 0 4px;"></h3>
+              <div id="duo-sub" class="muted"></div>
+
+              <div id="duo-selected" class="word-bank-slot"></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="muted">Доступные слова (<span id="duo-pool-count">0</span>)</span>
+                <button id="duo-clear" class="btn btn-sm" type="button">Очистить</button>
+              </div>
+              <div id="duo-pool" class="word-pool"></div>
+
+              <div style="display:flex;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap;">
+                <button id="duo-skip" class="btn" type="button">Пропустить</button>
+                <button id="duo-check" class="btn btn-primary" type="button">Проверить</button>
+              </div>
+
+              <div id="duo-feedback" class="feedback hidden"></div>
+            </div>
+          </div>
+
+          <div id="cards-panel" class="hidden">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <span id="fc-progress" class="muted">Карточка 1</span>
+              <button id="fc-speak" class="btn btn-sm" type="button">🔊 Озвучить</button>
+            </div>
+            <div class="card" style="box-shadow:none;text-align:center;">
+              <span id="fc-level" class="pill">HSK 1</span>
+              <div id="fc-zh" class="font-zh" style="font-size:44px;margin:12px 0 4px;"></div>
+              <div id="fc-py" class="muted" style="font-size:16px;margin-bottom:14px;"></div>
+              <div id="fc-options" class="options-grid"></div>
+              <div id="fc-feedback" class="feedback hidden" style="text-align:left;"></div>
+              <div style="margin-top:14px;">
+                <button id="fc-next" class="btn btn-primary" type="button">Следующее слово →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Нижний плеер -->
+  <div class="player-bar">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <button id="player-prev" class="btn btn-sm" type="button">◀</button>
+      <button id="player-play" class="btn btn-primary btn-sm" type="button">▶</button>
+      <button id="player-next" class="btn btn-sm" type="button">▶</button>
+    </div>
+    <div id="player-status" class="muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Готово</div>
+    <div style="display:flex;gap:4px;">
+      <button class="btn btn-sm speed-btn" data-speed="0.75" type="button">0.75x</button>
+      <button class="btn btn-sm btn-primary speed-btn" data-speed="1" type="button">1x</button>
+      <button class="btn btn-sm speed-btn" data-speed="1.25" type="button">1.25x</button>
+    </div>
+  </div>
+
+  <!-- Модалка слова -->
+  <div id="word-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span id="wm-level" class="pill active">HSK 1</span>
+        <button id="wm-close" class="btn btn-sm" type="button">✕</button>
+      </div>
+      <div id="wm-zh" class="font-zh" style="font-size:40px;font-weight:700;"></div>
+      <div id="wm-py" style="color:var(--accent);font-size:17px;margin-bottom:6px;"></div>
+      <div id="wm-ru" style="font-size:15px;margin-bottom:14px;"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="wm-speak" class="btn" type="button">🔊 Озвучить</button>
+        <button id="wm-toggle-vocab" class="btn btn-primary" type="button">+ В словарь</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка аккаунта -->
+  <div id="auth-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong>Аккаунт и словарь</strong>
+        <button id="auth-close" class="btn btn-sm" type="button">✕</button>
+      </div>
+      <p class="muted" style="margin-top:0;">Локальный профиль сохраняет словарь отдельно для каждого пользователя в браузере (и готов к подключению Supabase/Firebase).</p>
+      <input id="auth-email" class="input" type="email" placeholder="Почта (например, student@example.com)" />
+      <input id="auth-password" class="input" type="password" placeholder="Пароль" />
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="auth-login" class="btn btn-primary" type="button">Войти / Создать профиль</button>
+        <button id="auth-google" class="btn" type="button">Google (демо-профиль)</button>
+        <button id="auth-logout" class="btn hidden" type="button">Выйти</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const LEVELS = ['1', '2', '3', '4', '5', '6', '7-9'];
+    const DEMO_TEXTS = [
+      {
+        id: 'demo-family',
+        title: 'Моя семья',
+        hsk_level: '1',
+        sourceLabel: 'демо',
+        lines: [
+          {
+            zh: '我家有四个人：爸爸、妈妈、姐姐和我。',
+            py: 'wǒ jiā yǒu sì gè rén: bàba, māma, jiějie hé wǒ.',
+            ru: 'В моей семье четыре человека: папа, мама, старшая сестра и я.',
+            tokens: [
+              { w: '我', p: 'wǒ', r: 'я', l: '1', punct: false },
+              { w: '家', p: 'jiā', r: 'семья, дом', l: '1', punct: false },
+              { w: '有', p: 'yǒu', r: 'иметь, есть', l: '1', punct: false },
+              { w: '四', p: 'sì', r: 'четыре', l: '1', punct: false },
+              { w: '个', p: 'gè', r: 'счётное слово', l: '1', punct: false },
+              { w: '人', p: 'rén', r: 'человек', l: '1', punct: false },
+              { w: '：', p: '', r: '', l: null, punct: true },
+              { w: '爸爸', p: 'bàba', r: 'папа', l: '1', punct: false },
+              { w: '、', p: '', r: '', l: null, punct: true },
+              { w: '妈妈', p: 'māma', r: 'мама', l: '1', punct: false },
+              { w: '、', p: '', r: '', l: null, punct: true },
+              { w: '姐姐', p: 'jiějie', r: 'старшая сестра', l: '1', punct: false },
+              { w: '和', p: 'hé', r: 'и', l: '1', punct: false },
+              { w: '我', p: 'wǒ', r: 'я', l: '1', punct: false },
+              { w: '。', p: '', r: '', l: null, punct: true }
+            ]
+          },
+          {
+            zh: '爸爸在公司工作，妈妈是老师。',
+            py: 'bàba zài gōngsī gōngzuò, māma shì lǎoshī.',
+            ru: 'Папа работает в компании, мама — учительница.',
+            tokens: [
+              { w: '爸爸', p: 'bàba', r: 'папа', l: '1', punct: false },
+              { w: '在', p: 'zài', r: 'в, на', l: '1', punct: false },
+              { w: '公司', p: 'gōngsī', r: 'компания', l: '1', punct: false },
+              { w: '工作', p: 'gōngzuò', r: 'работать', l: '1', punct: false },
+              { w: '，', p: '', r: '', l: null, punct: true },
+              { w: '妈妈', p: 'māma', r: 'мама', l: '1', punct: false },
+              { w: '是', p: 'shì', r: 'являться', l: '1', punct: false },
+              { w: '老师', p: 'lǎoshī', r: 'учитель', l: '1', punct: false },
+              { w: '。', p: '', r: '', l: null, punct: true }
+            ]
+          }
+        ]
+      }
+    ];
+
+    const state = {
+      texts: [],
+      activeTextId: null,
+      libraryLevel: 'all',
+      trainLevel: '1',
+      trainMode: 'duo',
+      user: null,
+      myVocab: [],
+      settings: { dark: true, zhSize: 26, showPinyin: true, showRu: true, speed: 1 },
+      activeWord: null,
+      player: { lineIdx: 0, playing: false },
+      duo: { tasks: [], idx: 0, score: 0, selected: [], checked: false },
+      fc: { pool: [], current: null, options: [], answered: false, count: 0 }
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function vocabKey() {
+      return 'hsk_vocab_' + (state.user ? state.user.id : 'guest');
+    }
+
+    function loadUserState() {
+      try {
+        const u = JSON.parse(localStorage.getItem('hsk_user_v1') || 'null');
+        state.user = u;
+        $('auth-btn-label').textContent = u ? u.label : 'Войти';
+        $('auth-logout').classList.toggle('hidden', !u);
+        state.myVocab = JSON.parse(localStorage.getItem(vocabKey()) || '[]');
+      } catch {
+        state.myVocab = [];
+      }
+    }
+
+    function saveMyVocab() {
+      localStorage.setItem(vocabKey(), JSON.stringify(state.myVocab));
+      $('vocab-count').textContent = state.myVocab.length;
+      renderVocabTable();
+      renderHighlights();
+    }
+
+    function applySettings() {
+      document.body.classList.toggle('dark', state.settings.dark);
+      $('range-zh-size').value = state.settings.zhSize;
+      $('zh-size-val').textContent = state.settings.zhSize + 'px';
+      $('toggle-pinyin').checked = state.settings.showPinyin;
+      $('toggle-ru').checked = state.settings.showRu;
+      document.querySelectorAll('.token-zh').forEach(el => el.style.fontSize = state.settings.zhSize + 'px');
+      document.querySelectorAll('.token-py').forEach(el => el.classList.toggle('hidden', !state.settings.showPinyin));
+      document.querySelectorAll('.line-ru').forEach(el => el.classList.toggle('hidden', !state.settings.showRu));
+    }
+
+    function normalizeImported(raw, filename) {
+      const arr = Array.isArray(raw) ? raw : (raw.texts || [raw]);
+      return arr.map((t, i) => ({
+        id: t.id || `${filename}-${i}`,
+        title: t.title || `Текст ${i + 1}`,
+        hsk_level: String(t.hsk_level || '1'),
+        sourceLabel: filename || 'json',
+        lines: (t.lines || []).map(ln => ({
+          zh: ln.zh || '',
+          py: ln.py || '',
+          ru: ln.ru || '',
+          tokens: Array.isArray(ln.tokens) && ln.tokens.length ? ln.tokens : [{ w: ln.zh || '', p: ln.py || '', r: ln.ru || '', l: String(t.hsk_level || '1'), punct: false }]
+        }))
+      }));
+    }
+
+    async function initTexts() {
+      const uploaded = JSON.parse(localStorage.getItem('hsk_uploaded_texts_v1') || '[]');
+      let base = DEMO_TEXTS;
+      let sourceLabel = 'демо';
+      try {
+        const res = await fetch('./texts_pack.json', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length) {
+            base = normalizeImported(data, 'texts_pack.json');
+            sourceLabel = 'texts_pack.json';
+          }
+        }
+      } catch {}
+      state.texts = [...uploaded, ...base];
+      $('source-badge').textContent = uploaded.length ? `${sourceLabel} + ${uploaded.length}` : sourceLabel;
+      $('btn-reset-uploads').classList.toggle('hidden', uploaded.length === 0);
+      state.activeTextId = state.texts[0]?.id || null;
+      renderFilters();
+      renderLibrary();
+      renderActiveText();
+    }
+
+    function renderFilters() {
+      const wrap = $('level-filters');
+      wrap.innerHTML = '';
+      const allBtn = document.createElement('button');
+      allBtn.className = 'pill' + (state.libraryLevel === 'all' ? ' active' : '');
+      allBtn.textContent = 'Все';
+      allBtn.onclick = () => { state.libraryLevel = 'all'; renderFilters(); renderLibrary(); };
+      wrap.appendChild(allBtn);
+
+      LEVELS.forEach(lvl => {
+        const b = document.createElement('button');
+        b.className = 'pill' + (state.libraryLevel === lvl ? ' active' : '');
+        b.textContent = 'HSK ' + lvl;
+        b.onclick = () => { state.libraryLevel = lvl; renderFilters(); renderLibrary(); };
+        wrap.appendChild(b);
+      });
+    }
+
+    function renderLibrary() {
+      const list = state.libraryLevel === 'all'
+        ? state.texts
+        : state.texts.filter(t => String(t.hsk_level) === state.libraryLevel);
+      $('lib-count').textContent = list.length;
+      const box = $('library-list');
+      box.innerHTML = '';
+      list.forEach(t => {
+        const btn = document.createElement('button');
+        btn.className = 'text-item' + (t.id === state.activeTextId ? ' active' : '');
+        btn.innerHTML = `<div><div style="font-weight:600;">${t.title}</div><div class="muted">${t.lines.length} стр.</div></div><span class="pill">HSK ${t.hsk_level}</span>`;
+        btn.onclick = () => {
+          state.activeTextId = t.id;
+          state.player.lineIdx = 0;
+          renderLibrary();
+          renderActiveText();
+          $('sidebar').classList.remove('open');
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    function renderActiveText() {
+      const t = state.texts.find(x => x.id === state.activeTextId) || state.texts[0];
+      if (!t) return;
+      $('active-title').textContent = t.title;
+      $('active-hsk-badge').textContent = 'HSK ' + t.hsk_level;
+      $('active-meta').textContent = `${t.sourceLabel} · ${t.lines.length} стр.`;
+      $('player-status').textContent = `Готово: ${t.title}`;
+
+      const container = $('lines-container');
+      container.innerHTML = '';
+      t.lines.forEach((ln, idx) => {
+        const card = document.createElement('div');
+        card.className = 'line-card';
+        card.dataset.lineIdx = idx;
+
+        const top = document.createElement('div');
+        top.className = 'line-top';
+
+        const tokensWrap = document.createElement('div');
+        tokensWrap.className = 'tokens-wrap';
+
+        (ln.tokens || []).forEach(tk => {
+          const el = document.createElement('span');
+          el.className = 'token' + (tk.punct ? ' punct' : '');
+          if (!tk.punct) {
+            el.dataset.word = tk.w;
+            const py = document.createElement('span');
+            py.className = 'token-py';
+            py.textContent = tk.p || '';
+            el.appendChild(py);
+          }
+          const zh = document.createElement('span');
+          zh.className = 'token-zh font-zh';
+          zh.textContent = tk.w;
+          zh.style.fontSize = state.settings.zhSize + 'px';
+          el.appendChild(zh);
+
+          if (!tk.punct) {
+            el.onclick = () => openWordModal(tk);
+          }
+          tokensWrap.appendChild(el);
+        });
+
+        const speakBtn = document.createElement('button');
+        speakBtn.className = 'btn btn-sm';
+        speakBtn.textContent = '🔊';
+        speakBtn.onclick = () => speakZh(ln.zh);
+
+        top.append(tokensWrap, speakBtn);
+        const ru = document.createElement('div');
+        ru.className = 'line-ru';
+        ru.textContent = ln.ru || '';
+
+        card.append(top, ru);
+        container.appendChild(card);
+      });
+
+      renderHighlights();
+      applySettings();
+    }
+
+    function renderHighlights() {
+      const savedSet = new Set(state.myVocab.map(x => x.w));
+      document.querySelectorAll('.token[data-word]').forEach(el => {
+        el.classList.toggle('saved', savedSet.has(el.dataset.word));
+      });
+    }
+
+    function openWordModal(tk) {
+      state.activeWord = { w: tk.w, p: tk.p || '', r: tk.r || 'перевод не указан', l: String(tk.l || '1') };
+      $('wm-level').textContent = 'HSK ' + state.activeWord.l;
+      $('wm-zh').textContent = state.activeWord.w;
+      $('wm-py').textContent = state.activeWord.p;
+      $('wm-ru').textContent = state.activeWord.r;
+      syncWordModalBtn();
+      $('word-modal').classList.remove('hidden');
+    }
+
+    function syncWordModalBtn() {
+      if (!state.activeWord) return;
+      const exists = state.myVocab.some(x => x.w === state.activeWord.w);
+      $('wm-toggle-vocab').textContent = exists ? '✓ В словаре (убрать)' : '+ В словарь';
+    }
+
+    function renderVocabTable() {
+      const tbody = $('vocab-tbody');
+      tbody.innerHTML = '';
+      if (!state.myVocab.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted">Словарь пока пуст. Добавьте слова из текста.</td></tr>';
+        return;
+      }
+      state.myVocab.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="font-zh" style="font-size:20px;">${item.w}</td>
+          <td>${item.p}</td>
+          <td>${item.r}</td>
+          <td><span class="pill">HSK ${item.l}</span></td>
+          <td><button class="btn btn-sm" data-del="${item.w}">Удалить</button></td>
+        `;
+        tr.querySelector('[data-del]').onclick = () => {
+          state.myVocab = state.myVocab.filter(x => x.w !== item.w);
+          saveMyVocab();
+        };
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Кумулятивный фильтр HSK: выбранный уровень и ниже
+    function getPoolForTrainLevel() {
+      const idx = LEVELS.indexOf(String(state.trainLevel));
+      const allowed = new Set(LEVELS.slice(0, idx + 1));
+      return state.myVocab.filter(x => allowed.has(String(x.l || '1')));
+    }
+
+    function renderTrainLevelPills() {
+      const box = $('train-level-pills');
+      box.innerHTML = '';
+      LEVELS.forEach(lvl => {
+        const btn = document.createElement('button');
+        btn.className = 'pill' + (state.trainLevel === lvl ? ' active' : '');
+        btn.textContent = 'HSK ' + lvl;
+        btn.onclick = () => {
+          state.trainLevel = lvl;
+          renderTrainLevelPills();
+          initTraining();
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    function initTraining() {
+      const pool = getPoolForTrainLevel();
+      $('pool-size-label').textContent = `${pool.length} слов`;
+      const size = state.myVocab.length;
+      $('difficulty-hint').textContent = size < 6
+        ? 'Сложность: базовая (в основном слова). Добавляйте больше слов — появятся длинные предложения.'
+        : size < 15
+          ? 'Сложность: средняя (слова + фразы из текстов).'
+          : 'Сложность: высокая (длинные предложения и плотный пул слов).';
+
+      const empty = pool.length === 0;
+      $('train-empty').classList.toggle('hidden', !empty);
+      $('duo-panel').classList.toggle('hidden', empty || state.trainMode !== 'duo');
+      $('cards-panel').classList.toggle('hidden', empty || state.trainMode !== 'cards');
+      if (empty) return;
+
+      if (state.trainMode === 'duo') buildDuoLesson(pool);
+      else buildFlashcard(pool);
+    }
+
+    function buildDuoLesson(pool) {
+      const t = state.texts.find(x => x.id === state.activeTextId) || state.texts[0];
+      const poolMap = new Map(pool.map(x => [x.w, x]));
+      const tasks = [];
+
+      // Предложения из текста, где есть слова из выбранного пула
+      const maxLen = state.myVocab.length >= 15 ? 12 : (state.myVocab.length >= 6 ? 8 : 5);
+      (t?.lines || []).forEach(ln => {
+        const words = (ln.tokens || []).filter(tk => !tk.punct && poolMap.has(tk.w));
+        if (words.length >= 2 && words.length <= maxLen) {
+          tasks.push({
+            type: 'sentence',
+            prompt: ln.ru,
+            sub: `Предложение · HSK ≤ ${state.trainLevel}`,
+            speak: ln.zh,
+            answer: words.map(w => w.w)
+          });
+        }
+      });
+
+      // Задания по отдельным словам из пула
+      pool.slice(0, 8).forEach(item => {
+        tasks.push({
+          type: 'word',
+          prompt: item.r,
+          sub: `Слово · HSK ${item.l}`,
+          speak: item.w,
+          answer: [item.w]
+        });
+      });
+
+      state.duo.tasks = tasks.slice(0, 8);
+      state.duo.idx = 0;
+      state.duo.score = 0;
+      renderDuoTask();
+    }
+
+    function renderDuoTask() {
+      const task = state.duo.tasks[state.duo.idx];
+      if (!task) {
+        $('duo-prompt').textContent = 'Урок завершён!';
+        $('duo-sub').textContent = `Итоговый счёт: ${state.duo.score}`;
+        $('duo-selected').innerHTML = '';
+        $('duo-pool').innerHTML = '';
+        return;
+      }
+      state.duo.selected = [];
+      state.duo.checked = false;
+      $('duo-progress').textContent = `${state.duo.idx + 1} / ${state.duo.tasks.length}`;
+      $('duo-score').textContent = `⚡ ${state.duo.score}`;
+      $('duo-type-label').textContent = task.type === 'sentence' ? 'Переведите предложение' : 'Переведите слово';
+      $('duo-prompt').textContent = task.prompt;
+      $('duo-sub').textContent = task.sub;
+      $('duo-feedback').classList.add('hidden');
+      $('duo-speak').onclick = () => speakZh(task.speak);
+
+      // Пул минимум из 8 плиток
+      const distractors = state.myVocab
+        .map(x => x.w)
+        .filter(w => !task.answer.includes(w));
+      const tiles = [...task.answer];
+      for (const d of distractors) {
+        if (tiles.length >= 8) break;
+        tiles.push(d);
+      }
+      const fallback = ['我', '是', '在', '有', '好', '人', '家', '去'];
+      for (const f of fallback) {
+        if (tiles.length >= 8) break;
+        if (!tiles.includes(f)) tiles.push(f);
+      }
+      tiles.sort(() => Math.random() - 0.5);
+
+      const poolEl = $('duo-pool');
+      const selEl = $('duo-selected');
+      $('duo-pool-count').textContent = tiles.length;
+      poolEl.innerHTML = '';
+      selEl.innerHTML = '';
+
+      function redraw() {
+        selEl.innerHTML = '';
+        state.duo.selected.forEach((entry, i) => {
+          const btn = document.createElement('button');
+          btn.className = 'tile';
+          btn.textContent = entry.word;
+          btn.onclick = () => {
+            if (state.duo.checked) return;
+            entry.tileEl.classList.remove('used');
+            state.duo.selected.splice(i, 1);
+            redraw();
+          };
+          selEl.appendChild(btn);
+        });
+      }
+
+      tiles.forEach(w => {
+        const tile = document.createElement('button');
+        tile.className = 'tile font-zh';
+        tile.textContent = w;
+        tile.onclick = () => {
+          if (state.duo.checked || tile.classList.contains('used')) return;
+          tile.classList.add('used');
+          state.duo.selected.push({ word: w, tileEl: tile });
+          redraw();
+        };
+        poolEl.appendChild(tile);
+      });
+    }
+
+    function checkDuoAnswer(skipped = false) {
+      const task = state.duo.tasks[state.duo.idx];
+      if (!task) return;
+      state.duo.checked = true;
+      const userAns = state.duo.selected.map(x => x.word);
+      const expected = task.answer;
+      const ok = !skipped && userAns.length === expected.length && userAns.every((w, i) => w === expected[i]);
+
+      const fb = $('duo-feedback');
+      fb.classList.remove('hidden', 'ok', 'err');
+      if (ok) {
+        state.duo.score += 10;
+        fb.classList.add('ok');
+        fb.innerHTML = `<strong>Верно!</strong> <span class="font-zh">${expected.join(' ')}</span>`;
+      } else {
+        const diff = expected.map((exp, i) => {
+          const got = userAns[i];
+          if (got === exp) return `<span class="font-zh">${exp}</span>`;
+          return `<span style="text-decoration:line-through;color:var(--danger);">${got || '∅'}</span> → <strong class="font-zh">${exp}</strong>`;
+        });
+        fb.classList.add('err');
+        fb.innerHTML = `<div><strong>${skipped ? 'Пропущено. Правильный ответ:' : 'Есть ошибка. Разбор:'}</strong></div><div style="margin-top:6px;">${diff.join(' · ')}</div>`;
+      }
+      speakZh(task.speak);
+    }
+
+    function buildFlashcard(pool) {
+      const target = pool[Math.floor(Math.random() * pool.length)];
+      const others = state.myVocab.filter(x => x.w !== target.w).sort(() => Math.random() - 0.5).slice(0, 3);
+      const options = [target, ...others].sort(() => Math.random() - 0.5);
+      state.fc.current = target;
+      state.fc.answered = false;
+      $('fc-level').textContent = 'HSK ' + target.l;
+      $('fc-zh').textContent = target.w;
+      $('fc-py').textContent = target.p;
+      $('fc-feedback').classList.add('hidden');
+      $('fc-speak').onclick = () => speakZh(target.w);
+
+      const grid = $('fc-options');
+      grid.innerHTML = '';
+      options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = 'tile';
+        btn.textContent = opt.r;
+        btn.onclick = () => {
+          if (state.fc.answered) return;
+          state.fc.answered = true;
+          const fb = $('fc-feedback');
+          fb.classList.remove('hidden', 'ok', 'err');
+          if (opt.w === target.w) {
+            fb.classList.add('ok');
+            fb.innerHTML = `<strong>Верно!</strong> ${target.w} (${target.p}) — ${target.r}`;
+          } else {
+            fb.classList.add('err');
+            fb.innerHTML = `<strong>Ошибка.</strong> Правильно: ${target.w} (${target.p}) — ${target.r}`;
+          }
+          speakZh(target.w);
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    function speakZh(text) {
+      if (!('speechSynthesis' in window) || !text) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-CN';
+      u.rate = state.settings.speed;
+      window.speechSynthesis.speak(u);
+    }
+
+    // События
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const tab = btn.dataset.tab;
+        $('tab-text').classList.toggle('hidden', tab !== 'text');
+        $('tab-vocab').classList.toggle('hidden', tab !== 'vocab');
+        $('tab-train').classList.toggle('hidden', tab !== 'train');
+        if (tab === 'vocab') renderVocabTable();
+        if (tab === 'train') initTraining();
+      };
+    });
+
+    $('btn-go-text').onclick = () => document.querySelector('.tab-btn[data-tab="text"]').click();
+    $('btn-toggle-sidebar').onclick = () => $('sidebar').classList.toggle('open');
+    $('btn-aa').onclick = () => $('aa-popover').classList.toggle('hidden');
+    $('btn-theme').onclick = () => { state.settings.dark = !state.settings.dark; applySettings(); };
+    $('range-zh-size').oninput = (e) => { state.settings.zhSize = Number(e.target.value); applySettings(); };
+    $('toggle-pinyin').onchange = (e) => { state.settings.showPinyin = e.target.checked; applySettings(); };
+    $('toggle-ru').onchange = (e) => { state.settings.showRu = e.target.checked; applySettings(); };
+
+    $('wm-close').onclick = () => $('word-modal').classList.add('hidden');
+    $('wm-speak').onclick = () => state.activeWord && speakZh(state.activeWord.w);
+    $('wm-toggle-vocab').onclick = () => {
+      if (!state.activeWord) return;
+      const exists = state.myVocab.some(x => x.w === state.activeWord.w);
+      if (exists) {
+        state.myVocab = state.myVocab.filter(x => x.w !== state.activeWord.w);
+        showToast('Удалено из словаря');
+      } else {
+        state.myVocab.push(state.activeWord);
+        showToast('Добавлено в словарь');
+      }
+      saveMyVocab();
+      syncWordModalBtn();
+    };
+
+    $('btn-clear-vocab').onclick = () => { state.myVocab = []; saveMyVocab(); };
+
+    $('mode-duo').onclick = () => {
+      state.trainMode = 'duo';
+      $('mode-duo').classList.add('btn-primary');
+      $('mode-cards').classList.remove('btn-primary');
+      initTraining();
+    };
+    $('mode-cards').onclick = () => {
+      state.trainMode = 'cards';
+      $('mode-cards').classList.add('btn-primary');
+      $('mode-duo').classList.remove('btn-primary');
+      initTraining();
+    };
+
+    $('duo-clear').onclick = () => {
+      state.duo.selected.forEach(x => x.tileEl.classList.remove('used'));
+      state.duo.selected = [];
+      $('duo-selected').innerHTML = '';
+    };
+    $('duo-check').onclick = () => {
+      if (!state.duo.checked) checkDuoAnswer(false);
+      else { state.duo.idx++; renderDuoTask(); }
+    };
+    $('duo-skip').onclick = () => {
+      if (!state.duo.checked) {
+        checkDuoAnswer(true);
+        $('duo-check').textContent = 'Дальше →';
+      } else {
+        state.duo.idx++;
+        $('duo-check').textContent = 'Проверить';
+        renderDuoTask();
+      }
+    };
+    $('fc-next').onclick = () => initTraining();
+
+    // Импорт JSON
+    $('json-file-input').onchange = async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const stored = JSON.parse(localStorage.getItem('hsk_uploaded_texts_v1') || '[]');
+      for (const f of files) {
+        try {
+          const parsed = JSON.parse(await f.text());
+          stored.push(...normalizeImported(parsed, f.name));
+        } catch {
+          showToast(`Ошибка в файле ${f.name}`);
+        }
+      }
+      localStorage.setItem('hsk_uploaded_texts_v1', JSON.stringify(stored));
+      await initTexts();
+      showToast('Тексты импортированы');
+      e.target.value = '';
+    };
+
+    $('btn-reset-uploads').onclick = async () => {
+      localStorage.removeItem('hsk_uploaded_texts_v1');
+      await initTexts();
+      showToast('Загруженные тексты сброшены');
+    };
+
+    // Плеер
+    $('player-play').onclick = () => {
+      const t = state.texts.find(x => x.id === state.activeTextId);
+      if (!t || !t.lines.length) return;
+      state.player.playing = !state.player.playing;
+      $('player-play').textContent = state.player.playing ? '❚❚' : '▶';
+      if (state.player.playing) {
+        const ln = t.lines[state.player.lineIdx] || t.lines[0];
+        $('player-status').textContent = `Строка ${state.player.lineIdx + 1}: ${ln.zh}`;
+        speakZh(ln.zh);
+      }
+    };
+    $('player-prev').onclick = () => {
+      const t = state.texts.find(x => x.id === state.activeTextId);
+      if (!t) return;
+      state.player.lineIdx = Math.max(0, state.player.lineIdx - 1);
+      speakZh(t.lines[state.player.lineIdx].zh);
+    };
+    $('player-next').onclick = () => {
+      const t = state.texts.find(x => x.id === state.activeTextId);
+      if (!t) return;
+      state.player.lineIdx = Math.min(t.lines.length - 1, state.player.lineIdx + 1);
+      speakZh(t.lines[state.player.lineIdx].zh);
+    };
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.onclick = () => {
+        state.settings.speed = Number(btn.dataset.speed);
+        document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+      };
+    });
+
+    // Аккаунт
+    $('btn-auth').onclick = () => $('auth-modal').classList.remove('hidden');
+    $('auth-close').onclick = () => $('auth-modal').classList.add('hidden');
+    $('auth-login').onclick = () => {
+      const email = $('auth-email').value.trim();
+      if (!email) return showToast('Введите почту');
+      const u = { id: 'mail_' + email.toLowerCase(), label: email };
+      localStorage.setItem('hsk_user_v1', JSON.stringify(u));
+      loadUserState();
+      renderVocabTable();
+      $('auth-modal').classList.add('hidden');
+      showToast('Профиль активирован');
+    };
+    $('auth-google').onclick = () => {
+      const u = { id: 'google_demo_user', label: 'Google аккаунт' };
+      localStorage.setItem('hsk_user_v1', JSON.stringify(u));
+      loadUserState();
+      renderVocabTable();
+      $('auth-modal').classList.add('hidden');
+      showToast('Вход через Google-профиль выполнен');
+    };
+    $('auth-logout').onclick = () => {
+      localStorage.removeItem('hsk_user_v1');
+      loadUserState();
+      renderVocabTable();
+      $('auth-modal').classList.add('hidden');
+      showToast('Вы вышли из аккаунта');
+    };
+
+    // Старт
+    loadUserState();
+    renderTrainLevelPills();
+    renderVocabTable();
+    initTexts();
+  </script>
+</body>
+</html>
